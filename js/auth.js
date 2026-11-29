@@ -14,3 +14,24 @@ pages.register = () => $("#f").onsubmit = async e => {
   if (error) return note("#msg", error.message, 1);
   data.session ? location.href = "products.html" : note("#msg", "Account created. Check your email to confirm, then log in.");
 };
+
+pages.forgot = () => $("#f").onsubmit = async e => {
+  e.preventDefault();
+  const { error } = await db.auth.resetPasswordForEmail($("#email").value.trim(), { redirectTo: new URL("reset.html", location.href).href });
+  error ? note("#msg", error.message, 1) : note("#msg", "If that email has an account, a reset link has been sent.");
+};
+
+pages.reset = () => {
+  if (!session) return note("#msg", "Open this page from the link in your reset email.", 1);
+  $("#f").hidden = false;
+  $("#f").onsubmit = async e => {
+    e.preventDefault();
+    if ($("#pw").value.length < 8) return note("#msg", "Password must be at least 8 characters.", 1);
+    if ($("#pw").value !== $("#pw2").value) return note("#msg", "Passwords do not match.", 1);
+    const { error } = await db.auth.updateUser({ password: $("#pw").value });
+    if (error) return note("#msg", error.message, 1);
+    note("#msg", "Password updated. Redirecting to login...");
+    await db.auth.signOut();
+    setTimeout(() => location.href = "login.html", 1500);
+  };
+};
