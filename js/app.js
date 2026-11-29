@@ -117,17 +117,7 @@ pages.dash = async () => {
     $("#low").innerHTML = (s?.low_stock || []).map(p => `<li>${esc(p.name)} - ${p.stock} left</li>`).join("") || "<li>None</li>";
   };
   $("#cat").onchange = run;
-  $("#xls").onclick = () => {
-    if (!rep) return;
-    const wb = XLSX.utils.book_new();
-    const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name);
-    add("Dashboard", [["Total revenue (incl. VAT)", rep.revenue], ["Number of orders", rep.orders], ["Number of customers", rep.customers], ["Average order value", rep.avg_order]].map(([Metric, Value]) => ({ Metric, Value })));
-    add("TopProducts", rep.top.map(x => ({ Product: x.name, "Units sold": x.units })));
-    add("RevenueByCategory", rep.by_category.map(x => ({ Category: x.name, "Revenue (AED)": x.revenue })));
-    add("MonthlyRevenue", rep.monthly.map(x => ({ Month: x.month, "Revenue (AED)": x.revenue })));
-    add("OrderStatus", rep.status.map(x => ({ Status: x.name, Orders: x.total })));
-    XLSX.writeFile(wb, "bookstore-dashboard.xlsx");
-  };
+  $("#xls").onclick = () => rep && downloadReport(rep);
   run();
 };
 
