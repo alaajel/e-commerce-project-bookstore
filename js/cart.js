@@ -18,7 +18,7 @@ pages.cart = () => {
       c.map((i, n) => `<tr><td>${esc(i.name)}</td><td>${money(i.price)}</td>
       <td><input type="number" min="1" max="${i.stock}" value="${i.qty}" data-n="${n}" style="width:70px"></td>
       <td><button class="alt" data-rm="${n}">Remove</button></td></tr>`).join("") +
-      `</table><p>Subtotal: ${money(total)}<br>VAT (5%): ${money(total * VAT)}</p><h3>Total: ${money(total * (1 + VAT))}</h3><a href="checkout.html"><button>Checkout</button></a>`;
+      `</table><p>Subtotal: ${money(total)}<br>VAT (5%): ${money(total * VAT)}</p><h3>Total: ${money(total * (1 + VAT))}</h3><a class="btn" href="checkout.html">Go to checkout</a>`;
     document.querySelectorAll("[data-n]").forEach(e => e.onchange = () => {
       const c = getCart(), i = c[e.dataset.n];
       i.qty = Math.max(1, Math.min(+e.value || 1, i.stock)); saveCart(c); draw(); renderNav();

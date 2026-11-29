@@ -15,17 +15,17 @@ let session = null;
 async function renderNav() {
   const { data } = await db.auth.getSession();
   session = data.session;
-  $("#nav").innerHTML = `<a href="index.html"><b>📚 Campus Bookstore</b></a><nav>
-    <a href="products.html">Products</a><a href="dashboard.html">Analytics</a><a href="about.html">About</a>
-    <a href="cart.html">Cart (${cartCount()})</a>` +
-    (session ? `<a href="orders.html">My orders</a><a href="#" id="out">Logout</a>`
-             : `<a href="login.html">Login</a><a href="register.html">Register</a>`) + `</nav>`;
+  const L = (h, t) => `<a href="${h}"${location.pathname.endsWith(h) ? ' aria-current="page"' : ""}>${t}</a>`;
+  $("#nav").innerHTML = `<a href="index.html">Campus Bookstore</a><nav>${L("products.html", "Products")}${L("dashboard.html", "Analytics")}${L("about.html", "About")}` +
+    (session ? L("orders.html", "My orders") + `<a href="#" id="out">Log out</a>` : L("login.html", "Log in") + L("register.html", "Register")) +
+    `<a class="cart" href="cart.html">Cart <span>${cartCount()}</span></a></nav>`;
   $("#out")?.addEventListener("click", async e => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; });
 }
 
-const card = p => `<div class="card"><div class="img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : "📘"}</div>
-  <a href="product-detail.html?id=${p.product_id}"><b>${esc(p.name)}</b></a><div>${esc(p.category?.name)}</div>
-  <div>${money(p.price)} · ${p.stock > 0 ? p.stock + " in stock" : "Out of stock"}</div></div>`;
+const stockLabel = s => s < 1 ? ["out", "Sold out"] : s <= 5 ? ["low", "Only " + s + " left"] : ["ok", "In stock"];
+const card = p => { const [k, t] = stockLabel(p.stock); return `<a class="book c${p.category_id % 6}" href="product-detail.html?id=${p.product_id}">
+  <span class="cover">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<b>${esc(p.name)}</b>`}<i>${esc(p.category?.name)}</i></span>
+  <span class="meta"><strong>${money(p.price)}</strong><em class="${k}">${t}</em></span></a>`; };
 
 async function loadCats(sel) {
   const { data } = await db.from("category").select("*").order("name");
@@ -33,12 +33,17 @@ async function loadCats(sel) {
 }
 
 pages.home = async () => {
-  const { data } = await db.from("product").select("*, category(name)").order("product_id", { ascending: false }).limit(4);
+  const [{ data: cats }, { data }] = await Promise.all([
+    db.from("category").select("*").order("name"),
+    db.from("product").select("*, category(name)").order("product_id", { ascending: false }).limit(4)
+  ]);
+  $("#cats").innerHTML = (cats || []).map(c => `<a class="spine c${c.category_id % 6}" href="products.html?cat=${c.category_id}">${esc(c.name)}</a>`).join("");
   $("#list").innerHTML = (data || []).map(card).join("");
 };
 
 pages.products = async () => {
   await loadCats($("#cat"));
+  if (param("cat")) $("#cat").value = param("cat");
   const run = async () => {
     let q = db.from("product").select("*, category(name)");
     $("#q").value.toLowerCase().split(/\s+/).map(w => w.replace(/[,()%*]/g, "")).filter(Boolean)
@@ -59,9 +64,11 @@ pages.products = async () => {
 pages.detail = async () => {
   const { data: p, error } = await db.from("product").select("*, category(name)").eq("product_id", param("id")).single();
   if (error) return note("#item", "Product not found.", 1);
-  $("#item").innerHTML = `<div class="card"><h2>${esc(p.name)}</h2><p>${esc(p.category?.name)}</p><p>${esc(p.description)}</p>
-    <h3>${money(p.price)}</h3><p>${p.stock > 0 ? p.stock + " in stock" : "Out of stock"}</p>
-    <button id="add" ${p.stock < 1 ? "disabled" : ""}>Add to cart</button></div>`;
+  const [k, t] = stockLabel(p.stock);
+  $("#item").innerHTML = `<div class="detail c${p.category_id % 6}"><div class="cover">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<b>${esc(p.name)}</b>`}<i>${esc(p.category?.name)}</i></div>
+    <div><p class="note">${esc(p.category?.name)}</p><h1>${esc(p.name)}</h1><p>${esc(p.description)}</p>
+    <div class="price">${money(p.price)}</div><p class="note">Excludes 5% VAT, added at checkout.</p><p>${t}</p>
+    <button id="add" ${p.stock < 1 ? "disabled" : ""}>Add to cart</button></div></div>`;
   $("#add").onclick = () => { addToCart(p); note("#msg", "Added to cart."); };
 };
 
