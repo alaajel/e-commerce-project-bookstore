@@ -16,9 +16,9 @@ async function renderNav() {
   const { data } = await db.auth.getSession();
   session = data.session;
   const L = (h, t) => `<a href="${h}"${location.pathname.endsWith(h) ? ' aria-current="page"' : ""}>${t}</a>`;
-  $("#nav").innerHTML = `<a href="index.html">Campus Bookstore</a><nav>${L("products.html", "Products")}${L("dashboard.html", "Analytics")}${L("about.html", "About")}` +
+  $("#nav").innerHTML = `<a href="index.html">Campus Bookstore</a><nav>${L("products.html", "Products")}${L("dashboard.html", "Analytics")}${L("about.html", "About")}</nav><div class="acct">` +
     (session ? L("orders.html", "My orders") + `<a href="#" id="out">Log out</a>` : L("login.html", "Log in") + L("register.html", "Register")) +
-    `<a class="cart" href="cart.html">Cart <span>${cartCount()}</span></a></nav>`;
+    `<a class="cart" href="cart.html">Cart <span>${cartCount()}</span></a></div>`;
   $("#out")?.addEventListener("click", async e => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; });
 }
 
