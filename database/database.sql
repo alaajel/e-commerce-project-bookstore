@@ -19,6 +19,11 @@ create policy "cancel own pending" on orders for update to authenticated using (
 create policy "delete own cancelled" on orders for delete to authenticated using (customer_id=auth.uid() and status='cancelled');
 create policy "own items read" on order_items for select to authenticated using (exists(select 1 from orders o where o.order_id=order_items.order_id and o.customer_id=auth.uid()));
 revoke update on orders from authenticated; grant update(status) on orders to authenticated;
+grant usage on schema public to anon, authenticated;
+grant select on category, product to anon, authenticated;
+grant select on customers, order_items to authenticated;
+grant select, delete on orders to authenticated;
+grant update(full_name) on customers to authenticated;
 
 create function place_order(items jsonb, address text, method text default 'cash_on_delivery') returns bigint language plpgsql security definer set search_path=public as $$
 declare oid bigint; it jsonb; p product%rowtype; q int; v_sub numeric:=0; v_vat numeric;
