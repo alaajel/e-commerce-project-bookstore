@@ -4,7 +4,7 @@ const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const $ = s => document.querySelector(s);
 const money = n => "AED " + Number(n).toFixed(2);
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const param = k => new URLSearchParams(location.search).get(k);
 const note = (el, t, bad) => $(el).innerHTML = `<div class="msg ${bad ? "err" : ""}">${esc(t)}</div>`;
 const VAT = 0.05;
@@ -23,9 +23,11 @@ async function renderNav() {
 }
 
 const stockLabel = s => s < 1 ? ["out", "Sold out"] : s <= 5 ? ["low", "Only " + s + " left"] : ["ok", "In stock"];
-const card = p => { const [k, t] = stockLabel(p.stock); return `<a class="book c${p.category_id % 6}" href="product-detail.html?id=${p.product_id}">
+const card = p => {
+  const [k, t] = stockLabel(p.stock); return `<a class="book c${p.category_id % 6}" href="product-detail.html?id=${p.product_id}">
   <span class="cover">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : `<b>${esc(p.name)}</b>`}<i>${esc(p.category?.name)}</i></span>
-  <span class="meta"><strong>${money(p.price)}</strong><em class="${k}">${t}</em></span></a>`; };
+  <span class="meta"><strong>${money(p.price)}</strong><em class="${k}">${t}</em></span></a>`;
+};
 
 async function loadCats(sel) {
   const { data } = await db.from("category").select("*").order("name");
@@ -97,8 +99,10 @@ pages.dash = async () => {
   const draw = (id, type, rows, key, val, label) => {
     charts[id]?.destroy();
     const pie = type === "pie";
-    charts[id] = new Chart($(id), { type, data: { labels: rows.map(r => r[key]), datasets: [{ label, data: rows.map(r => r[val]), backgroundColor: pie ? colors : colors[0], borderColor: pie ? "transparent" : colors[0] }] },
-      options: { indexAxis: id === "#top" ? "y" : "x", plugins: { legend: { display: pie } } } });
+    charts[id] = new Chart($(id), {
+      type, data: { labels: rows.map(r => r[key]), datasets: [{ label, data: rows.map(r => r[val]), backgroundColor: pie ? colors : colors[0], borderColor: pie ? "transparent" : colors[0] }] },
+      options: { indexAxis: id === "#top" ? "y" : "x", plugins: { legend: { display: pie } } }
+    });
   };
   const run = async () => {
     const [{ data: r, error }, { data: s }] = await Promise.all([db.rpc("store_report", { cat: $("#cat").value || null }), db.rpc("store_stats")]);
