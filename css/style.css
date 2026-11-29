@@ -43,3 +43,6 @@ table{width:100%;border-collapse:collapse}th{font-size:.9rem;color:var(--muted)}
 .msg{padding:12px 14px;border-radius:8px;background:var(--surface);border-left:4px solid var(--amber);margin:12px 0}.err{border-left-color:var(--bad);color:var(--bad)}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin:16px 0 8px}.stats b{display:block;margin-top:4px;font:700 1.8rem Literata,Georgia,serif}
 .hbar{height:10px;margin:4px 0 12px;border-radius:5px;background:var(--text)}
+body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) main{max-width:440px;padding-top:56px;text-align:center}
+body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) form{max-width:none;text-align:left;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
+body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) form button{width:100%}
