@@ -1,214 +1,95 @@
-const SUPABASE_URL = "https://tojdxzcxpqyeaaqoysuy.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InRvamR4emN4cHF5ZWFhcW95c3V5Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA4NTI2ODAsImV4cCI6MjEwNjQyODY4MH0.oK287ZVt1qergcbYHdVxuqn7mNVaKGiP6Kx_ANoWA6A";
-const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const SUPABASE_URL = "https://wxrjgdptozmuxicluzrg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_3Vl12ki1p4VctVi7jCk2eg_fZ-WlbB_";
+const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
+const $ = s => document.querySelector(s);
+const money = n => "AED " + Number(n).toFixed(2);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const param = k => new URLSearchParams(location.search).get(k);
+const note = (el, t, bad) => $(el).innerHTML = `<div class="msg ${bad ? "err" : ""}">${esc(t)}</div>`;
+const VAT = 0.05;
+const PAY = { cash_on_delivery: "Cash on delivery", card_on_delivery: "Card on delivery" };
+const pages = {};
+let session = null;
 
-/*const products = [
-  { id: 1, name: "Dell Laptop", category: "Computers", price: 3499, stock: 10 },
-  { id: 2, name: "HP Desktop", category: "Computers", price: 2899, stock: 7 },
-  { id: 3, name: "Lenovo ThinkPad", category: "Computers", price: 4299, stock: 12 },
-
-  { id: 4, name: "Wireless Mouse", category: "Accessories", price: 129, stock: 25 },
-  { id: 5, name: "Mechanical Keyboard", category: "Accessories", price: 349, stock: 18 },
-  { id: 6, name: "USB-C Hub", category: "Accessories", price: 199, stock: 30 },
-
-  { id: 7, name: "Smartphone", category: "Phones", price: 2499, stock: 0 },
-  { id: 8, name: "iPhone 15", category: "Phones", price: 2999, stock: 8 },
-  { id: 9, name: "Samsung Galaxy S24", category: "Phones", price: 3199, stock: 14 },
-
-  { id: 10, name: "iPad Air", category: "Tablets", price: 2399, stock: 9 },
-  { id: 11, name: "Samsung Galaxy Tab", category: "Tablets", price: 1899, stock: 11 },
-  { id: 12, name: "Lenovo Tab P12", category: "Tablets", price: 1499, stock: 6 },
-
-  { id: 13, name: "Dell 24-inch Monitor", category: "Monitors", price: 699, stock: 15 },
-  { id: 14, name: "LG UltraWide Monitor", category: "Monitors", price: 1299, stock: 5 },
-  { id: 15, name: "Samsung 27-inch Monitor", category: "Monitors", price: 999, stock: 13 },
-
-  { id: 16, name: "Sony WH-1000XM5", category: "Headphones", price: 1299, stock: 10 },
-  { id: 17, name: "AirPods Pro", category: "Headphones", price: 899, stock: 20 },
-  { id: 18, name: "JBL Tune 760NC", category: "Headphones", price: 399, stock: 16 },
-
-  { id: 19, name: "Apple Watch Series 9", category: "Smartwatches", price: 1599, stock: 7 },
-  { id: 20, name: "Samsung Galaxy Watch 6", category: "Smartwatches", price: 999, stock: 12 },
-  { id: 21, name: "Huawei Watch GT 4", category: "Smartwatches", price: 799, stock: 9 },
-
-  { id: 22, name: "Canon EOS R50", category: "Cameras", price: 2899, stock: 4 },
-  { id: 23, name: "Sony Alpha A6400", category: "Cameras", price: 3299, stock: 6 },
-  { id: 24, name: "GoPro HERO12", category: "Cameras", price: 1499, stock: 10 },
-
-  { id: 25, name: "PlayStation 5", category: "Gaming", price: 2099, stock: 5 },
-  { id: 26, name: "Xbox Series X", category: "Gaming", price: 1999, stock: 8 },
-  { id: 27, name: "Nintendo Switch OLED", category: "Gaming", price: 1399, stock: 12 },
-];
-*/
-
-function renderProducts(list) {
-  const container = document.getElementById("product-list");
-  if (container == null) return;
-  container.innerHTML = "";
-  if (list.length === 0) {
-    container.innerHTML = "<p>No products match your search.</p>";
-    return;
-  }
-  list.forEach(prod => {
-    const stockLabel = prod.stock === 0 ? "Out of Stock"
-      : prod.stock <= 5 ? "Low Stock" : "In Stock";
-    container.innerHTML += `
-      <div class="product">
-        <h3>${prod.name}</h3>
-        <p>AED ${prod.price.toLocaleString()}</p>
-        <p class="stock">${stockLabel}</p>
-        <button ${prod.stock === 0 ? "disabled" : ""} onclick='addToCart(${JSON.stringify(prod)})'>Add to Cart</button>
-        <br>
-        <a href="product-detail.html?id=${prod.product_id}">View details</a>
-        
-      </div>`;
-  });
+async function renderNav() {
+  const { data } = await db.auth.getSession();
+  session = data.session;
+  $("#nav").innerHTML = `<a href="index.html"><b>📚 Campus Bookstore</b></a><nav>
+    <a href="products.html">Products</a><a href="dashboard.html">Analytics</a><a href="about.html">About</a>
+    <a href="cart.html">Cart (${cartCount()})</a>` +
+    (session ? `<a href="orders.html">My orders</a><a href="#" id="out">Logout</a>`
+             : `<a href="login.html">Login</a><a href="register.html">Register</a>`) + `</nav>`;
+  $("#out")?.addEventListener("click", async e => { e.preventDefault(); await db.auth.signOut(); location.href = "index.html"; });
 }
 
-async function loadProducts() {
-  const { data: products, error } = await supabaseClient
-    .from("product")
-    .select("*, category(category_name)")
-    .order("name");
- 
-  if (error) {
-    document.getElementById("product-list").innerHTML =
-      `<p>Could not load products: ${error.message}</p>`;
-    return;
-  }
-  renderProducts(products);
+const card = p => `<div class="card"><div class="img">${p.image_url ? `<img src="${esc(p.image_url)}" alt="">` : "📘"}</div>
+  <a href="product-detail.html?id=${p.product_id}"><b>${esc(p.name)}</b></a><div>${esc(p.category?.name)}</div>
+  <div>${money(p.price)} · ${p.stock > 0 ? p.stock + " in stock" : "Out of stock"}</div></div>`;
+
+async function loadCats(sel) {
+  const { data } = await db.from("category").select("*").order("name");
+  sel.innerHTML += (data || []).map(c => `<option value="${c.category_id}">${esc(c.name)}</option>`).join("");
 }
 
-loadProducts()
+pages.home = async () => {
+  const { data } = await db.from("product").select("*, category(name)").order("product_id", { ascending: false }).limit(4);
+  $("#list").innerHTML = (data || []).map(card).join("");
+};
 
+pages.products = async () => {
+  await loadCats($("#cat"));
+  const run = async () => {
+    let q = db.from("product").select("*, category(name)");
+    $("#q").value.toLowerCase().split(/\s+/).map(w => w.replace(/[,()%*]/g, "")).filter(Boolean)
+      .forEach(w => q = q.or(`name.ilike.%${w}%,description.ilike.%${w}%`));
+    if ($("#cat").value) q = q.eq("category_id", $("#cat").value);
+    if ($("#min").value) q = q.gte("price", $("#min").value);
+    if ($("#max").value) q = q.lte("price", $("#max").value);
+    if ($("#avail").checked) q = q.gt("stock", 0);
+    const [col, dir] = $("#sort").value.split("-");
+    const { data, error } = await q.order(col, { ascending: dir === "asc" });
+    if (error) return note("#list", error.message, 1);
+    $("#list").innerHTML = data.length ? data.map(card).join("") : "<p>No products match.</p>";
+  };
+  document.querySelectorAll(".bar > *").forEach(e => e.oninput = run);
+  run();
+};
 
-document.getElementById("search-box")?.addEventListener("input", e => {
-  const term = e.target.value.toLowerCase();
+pages.detail = async () => {
+  const { data: p, error } = await db.from("product").select("*, category(name)").eq("product_id", param("id")).single();
+  if (error) return note("#item", "Product not found.", 1);
+  $("#item").innerHTML = `<div class="card"><h2>${esc(p.name)}</h2><p>${esc(p.category?.name)}</p><p>${esc(p.description)}</p>
+    <h3>${money(p.price)}</h3><p>${p.stock > 0 ? p.stock + " in stock" : "Out of stock"}</p>
+    <button id="add" ${p.stock < 1 ? "disabled" : ""}>Add to cart</button></div>`;
+  $("#add").onclick = () => { addToCart(p); note("#msg", "Added to cart."); };
+};
 
-  renderProducts(
-    products.filter(p => p.name.toLowerCase().includes(term))
-  );
-});
+pages.orders = async () => {
+  if (!session) return location.href = "login.html?next=orders.html";
+  if (param("placed")) note("#msg", "Order #" + param("placed") + " confirmed. Thank you!");
+  const draw = async () => {
+    const { data, error } = await db.from("orders").select("*, order_items(quantity,unit_price,product(name))").order("created_at", { ascending: false });
+    if (error) return note("#list", error.message, 1);
+    $("#list").innerHTML = data.length ? data.map(o => `<div class="card" style="margin-bottom:12px">
+      <b>Order #${o.order_id}</b> · ${new Date(o.created_at).toLocaleString()} · ${esc(o.status)} · ${PAY[o.payment_method] || ""}<br>Subtotal ${money(o.total - o.vat)} + VAT ${money(o.vat)} = <b>${money(o.total)}</b>
+      <ul>${o.order_items.map(i => `<li>${esc(i.product?.name)} × ${i.quantity} @ ${money(i.unit_price)}</li>`).join("")}</ul>
+      ${o.status === "pending" ? `<button class="alt" data-c="${o.order_id}">Cancel order</button>` : ""}
+      ${o.status === "cancelled" ? `<button class="alt" data-d="${o.order_id}">Delete</button>` : ""}</div>`).join("") : "<p>No orders yet.</p>";
+    document.querySelectorAll("[data-c]").forEach(b => b.onclick = async () => { await db.from("orders").update({ status: "cancelled" }).eq("order_id", b.dataset.c); draw(); });
+    document.querySelectorAll("[data-d]").forEach(b => b.onclick = async () => { await db.from("orders").delete().eq("order_id", b.dataset.d); draw(); });
+  };
+  draw();
+};
 
-document.querySelectorAll(".category-btn").forEach(btn => {
-  btn.addEventListener("click", () => {
-    const cat = btn.dataset.category;
-    renderProducts(cat === "All" ? products : products.filter(p => p.category === cat));
-  });
-});
+pages.dash = async () => {
+  const { data: s, error } = await db.rpc("store_stats");
+  if (error) return note("#stats", error.message, 1);
+  $("#stats").innerHTML = [["Products", s.products], ["Orders", s.orders], ["Total sales (incl. VAT)", money(s.sales)]]
+    .map(([k, v]) => `<div class="card">${k}<b>${v}</b></div>`).join("");
+  const max = Math.max(1, ...s.popular.map(p => p.sold));
+  $("#pop").innerHTML = s.popular.map(p => `<div>${esc(p.name)} (${p.sold})<div class="hbar" style="width:${p.sold / max * 100}%"></div></div>`).join("") || "<p>No sales yet.</p>";
+  $("#low").innerHTML = s.low_stock.map(p => `<li>${esc(p.name)} — ${p.stock} left</li>`).join("") || "<li>None</li>";
+};
 
-document.getElementById("sort-select")?.addEventListener("change", e => {
-  let sorted = [...products];
-
-  if (e.target.value === "low-high") {
-    sorted.sort((a, b) => a.price - b.price);
-  }
-
-  if (e.target.value === "high-low") {
-    sorted.sort((a, b) => b.price - a.price);
-  }
-
-  renderProducts(sorted);
-});
-
-
-function getCart() {
-  return JSON.parse(localStorage.getItem("cart") || "[]");
-}
- 
-function saveCart(cart) {
-  localStorage.setItem("cart", JSON.stringify(cart));
-}
- 
-function addToCart(product) {
-  console.log("called");
-  const cart = getCart();
-  const existing = cart.find(item => item.product_id === product.product_id);
-  if (existing) {
-    existing.quantity += 1;
-  } else {
-    cart.push({ ...product, quantity: 1 });
-  }
-  saveCart(cart);
-}
- 
-function removeFromCart(productId) {
-  saveCart(getCart().filter(item => item.product_id !== productId));
-}
- 
-function updateQuantity(productId, quantity) {
-  if (quantity <= 0) return removeFromCart(productId);
-  const cart = getCart().map(item =>
-    item.product_id === productId ? { ...item, quantity } : item
-  );
-  saveCart(cart);
-}
-
-function renderCart() {
-  const cart = getCart();
-  const container = document.getElementById("cart-items");
-  if (container == null) return;
-  if (cart.length === 0) {
-    container.innerHTML = "<p>Your cart is empty.</p>";
-    return;
-  }
-  let subtotal = 0;
-  container.innerHTML = cart.map(item => {
-    subtotal += item.price * item.quantity;
-    return `
-      <div>
-        <span>${item.name}</span>
-        <input type="number" value="${item.quantity}"
-          onchange="updateQuantity(${item.product_id}, this.value); renderCart();">
-        <span>AED ${(item.price * item.quantity).toFixed(2)}</span>
-        <button onclick="removeFromCart(${item.product_id}); renderCart();">Remove</button>
-      </div>`;
-  }).join('');
-  document.getElementById("subtotal").textContent = subtotal.toFixed(2);
-}
-renderCart();
-
-document.getElementById("register-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  const email = document.getElementById("email").value;
-  const password = document.getElementById("password").value;
-  const { error } = await supabaseClient.auth.signUp({ email, password });
-  if (error) alert(error.message);
-  else { alert("Account created — you can now log in."); window.location.href = "login.html"; }
-});
-
-// login.html
-document.getElementById("login-form")?.addEventListener("submit", async e => {
-  e.preventDefault();
-  const email = document.getElementById("email").value;
-  const password = document.getElementById("password").value;
-  const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
-  if (error) alert(error.message);
-  else window.location.href = "index.html";
-});
-
-async function updateNavForAuth() {
-  const { data: { user } } = await supabaseClient.auth.getUser();
-  const navSlot = document.getElementById("auth-nav-slot");
-  if (navSlot == null) return;
-  if (user) {
-    navSlot.innerHTML = `<span>Hi, ${user.email}</span> <a href="#" onclick="logout()">Log out</a>`;
-  } else {
-    navSlot.innerHTML = `<a href="login.html">Login</a>`;
-  }
-}
- 
-async function logout() {
-  await supabaseClient.auth.signOut();
-  window.location.href = "index.html";
-}
- 
-updateNavForAuth();
-
-async function requireLogin() {
-  const { data: { user } } = await supabaseClient.auth.getUser();
-  if (!user) window.location.href = "login.html";
-  return user;
-}
-// call requireLogin() at the top of cart.html's or checkout.html's script
+document.addEventListener("DOMContentLoaded", async () => { await renderNav(); pages[document.body.dataset.page]?.(); });
