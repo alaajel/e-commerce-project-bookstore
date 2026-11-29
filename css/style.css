@@ -46,3 +46,4 @@ table{width:100%;border-collapse:collapse}th{font-size:.9rem;color:var(--muted)}
 body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) main{max-width:440px;padding-top:56px;text-align:center}
 body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) form{max-width:none;text-align:left;padding:24px;background:var(--surface);border:1px solid var(--line);border-radius:12px}
 body:is([data-page=login],[data-page=register],[data-page=forgot],[data-page=reset]) form button{width:100%}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}.charts h3{font-size:1.05rem}

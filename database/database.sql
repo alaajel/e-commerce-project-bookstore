@@ -55,6 +55,23 @@ select json_build_object(
 $$;
 grant execute on function store_stats() to anon, authenticated;
 
+create function store_report(cat bigint default null) returns json language sql security definer set search_path=public as $$
+with it as (
+  select oi.quantity as q, oi.unit_price*oi.quantity as rev, p.name as pname, c.name as cname, date_trunc('month',o.created_at) as m
+  from order_items oi join orders o using(order_id) join product p using(product_id) join category c using(category_id)
+  where o.status<>'cancelled' and (cat is null or c.category_id=cat))
+select json_build_object(
+ 'revenue',(select coalesce(sum(total),0) from orders where status<>'cancelled'),
+ 'orders',(select count(*) from orders where status<>'cancelled'),
+ 'customers',(select count(distinct customer_id) from orders where status<>'cancelled'),
+ 'avg_order',(select coalesce(round(avg(total),2),0) from orders where status<>'cancelled'),
+ 'top',(select coalesce(json_agg(t),'[]'::json) from (select pname as name, sum(q) as units from it group by pname order by units desc limit 10) t),
+ 'by_category',(select coalesce(json_agg(t),'[]'::json) from (select cname as name, sum(rev) as revenue from it group by cname order by revenue desc) t),
+ 'monthly',(select coalesce(json_agg(t),'[]'::json) from (select to_char(m,'YYYY-MM') as month, sum(rev) as revenue from it group by m order by m) t),
+ 'status',(select coalesce(json_agg(t),'[]'::json) from (select status as name, count(*) as total from orders group by status) t));
+$$;
+grant execute on function store_report(bigint) to anon, authenticated;
+
 insert into category(name) values('Textbooks'),('Stationery'),('Calculators'),('Laptops & Accessories'),('Merchandise');
 insert into product(category_id,name,description,price,stock) values
 (1,'Database Systems Textbook','Relational design, SQL and transactions.',219.00,20),

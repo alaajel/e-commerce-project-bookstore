@@ -90,13 +90,41 @@ pages.orders = async () => {
 };
 
 pages.dash = async () => {
-  const { data: s, error } = await db.rpc("store_stats");
-  if (error) return note("#stats", error.message, 1);
-  $("#stats").innerHTML = [["Products", s.products], ["Orders", s.orders], ["Total sales (incl. VAT)", money(s.sales)]]
-    .map(([k, v]) => `<div class="card">${k}<b>${v}</b></div>`).join("");
-  const max = Math.max(1, ...s.popular.map(p => p.sold));
-  $("#pop").innerHTML = s.popular.map(p => `<div>${esc(p.name)} (${p.sold})<div class="hbar" style="width:${p.sold / max * 100}%"></div></div>`).join("") || "<p>No sales yet.</p>";
-  $("#low").innerHTML = s.low_stock.map(p => `<li>${esc(p.name)} — ${p.stock} left</li>`).join("") || "<li>None</li>";
+  await loadCats($("#cat"));
+  Chart.defaults.color = getComputedStyle(document.body).color;
+  const colors = ["#1F5FA8", "#1B6F6A", "#6B2D5C", "#2E6B3A", "#B4233C", "#475569", "#FFC233"], charts = {};
+  let rep = null;
+  const draw = (id, type, rows, key, val, label) => {
+    charts[id]?.destroy();
+    const pie = type === "pie";
+    charts[id] = new Chart($(id), { type, data: { labels: rows.map(r => r[key]), datasets: [{ label, data: rows.map(r => r[val]), backgroundColor: pie ? colors : colors[0], borderColor: pie ? "transparent" : colors[0] }] },
+      options: { indexAxis: id === "#top" ? "y" : "x", plugins: { legend: { display: pie } } } });
+  };
+  const run = async () => {
+    const [{ data: r, error }, { data: s }] = await Promise.all([db.rpc("store_report", { cat: $("#cat").value || null }), db.rpc("store_stats")]);
+    if (error) return note("#stats", error.message, 1);
+    rep = r;
+    $("#stats").innerHTML = [["Total revenue (incl. VAT)", money(r.revenue)], ["Orders", r.orders], ["Customers", r.customers], ["Average order value", money(r.avg_order)], ["Products", s?.products ?? "-"]]
+      .map(([k, v]) => `<div class="card">${k}<b>${v}</b></div>`).join("");
+    draw("#top", "bar", r.top, "name", "units", "Units sold");
+    draw("#monthly", "line", r.monthly, "month", "revenue", "Revenue (AED)");
+    draw("#bycat", "pie", r.by_category, "name", "revenue", "Revenue (AED)");
+    draw("#status", "pie", r.status, "name", "total", "Orders");
+    $("#low").innerHTML = (s?.low_stock || []).map(p => `<li>${esc(p.name)} - ${p.stock} left</li>`).join("") || "<li>None</li>";
+  };
+  $("#cat").onchange = run;
+  $("#xls").onclick = () => {
+    if (!rep) return;
+    const wb = XLSX.utils.book_new();
+    const add = (name, rows) => XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(rows), name);
+    add("Dashboard", [["Total revenue (incl. VAT)", rep.revenue], ["Number of orders", rep.orders], ["Number of customers", rep.customers], ["Average order value", rep.avg_order]].map(([Metric, Value]) => ({ Metric, Value })));
+    add("TopProducts", rep.top.map(x => ({ Product: x.name, "Units sold": x.units })));
+    add("RevenueByCategory", rep.by_category.map(x => ({ Category: x.name, "Revenue (AED)": x.revenue })));
+    add("MonthlyRevenue", rep.monthly.map(x => ({ Month: x.month, "Revenue (AED)": x.revenue })));
+    add("OrderStatus", rep.status.map(x => ({ Status: x.name, Orders: x.total })));
+    XLSX.writeFile(wb, "bookstore-dashboard.xlsx");
+  };
+  run();
 };
 
 document.addEventListener("DOMContentLoaded", async () => { await renderNav(); pages[document.body.dataset.page]?.(); });
